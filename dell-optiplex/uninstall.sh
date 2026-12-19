@@ -4,7 +4,7 @@
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo"; exit 1; }
 NAME=dell-smm-optiplex
-for v in $(ls /var/lib/dkms/$NAME 2>/dev/null | grep -v kernel); do
+for v in $(ls /var/lib/dkms/$NAME 2>/dev/null | grep -vE "^(kernel|original_module)"); do
   dkms remove "$NAME/$v" --all || true
   rm -rf "/usr/src/$NAME-$v"
 done

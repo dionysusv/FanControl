@@ -10,7 +10,7 @@ SRC=/usr/src/$NAME-$VER
 apt-get install -y dkms
 mkdir -p "$SRC"
 cp "$HERE/dell-smm-hwmon.c" "$HERE/Makefile" "$HERE/dkms.conf" "$SRC/"
-for v in $(ls /var/lib/dkms/$NAME 2>/dev/null | grep -v kernel); do
+for v in $(ls /var/lib/dkms/$NAME 2>/dev/null | grep -vE "^(kernel|original_module)"); do
   dkms remove "$NAME/$v" --all >/dev/null 2>&1 || true
 done
 dkms add "$NAME/$VER"
