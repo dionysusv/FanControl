@@ -5,7 +5,7 @@ set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo"; exit 1; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 NAME=dell-smm-optiplex
-VER=1.2
+VER=1.3
 SRC=/usr/src/$NAME-$VER
 apt-get install -y dkms
 mkdir -p "$SRC"

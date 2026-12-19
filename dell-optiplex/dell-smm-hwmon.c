@@ -110,6 +110,7 @@ struct dell_smm_data {
 	struct delayed_work smooth_work;
 	int req_pwm[DELL_SMM_NO_FANS];
 	int smooth_state[DELL_SMM_NO_FANS];
+	bool manual;	/* we told the BIOS to hand over the fans */
 	int smooth_prev_rpm[DELL_SMM_NO_FANS];
 	unsigned long smooth_prev_jiffies[DELL_SMM_NO_FANS];
 };
@@ -904,9 +905,9 @@ static umode_t dell_smm_is_visible(const void *drvdata, enum hwmon_sensor_types 
 				 * There is no command for retrieve the current status
 				 * from BIOS, and userspace/firmware itself can change
 				 * it.
-				 * Thus we can only provide write-only access for now.
+				 * Report the mode this driver last set instead.
 				 */
-				return 0200;
+				return 0644;
 			}
 
 			if (data->fan[channel] && data->i8k_fan_max < I8K_FAN_AUTO)
@@ -1063,6 +1064,11 @@ static int dell_smm_read(struct device *dev, enum hwmon_sensor_types type, u32 a
 
 			return 0;
 		case hwmon_pwm_enable:
+			if (auto_fan) {
+				*val = data->manual ? 1 : 2;
+
+				return 0;
+			}
 			if (ret == I8K_FAN_AUTO)
 				*val = 2;
 			else
@@ -1147,6 +1153,9 @@ static int dell_smm_write(struct device *dev, enum hwmon_sensor_types type, u32 
 
 			if (dell_smm_smooth_usable(data)) {
 				mutex_lock(&data->i8k_mutex);
+				/* Setting a speed means taking the fan from the BIOS */
+				if (!i8k_enable_fan_auto_mode(data, false))
+					data->manual = true;
 				data->req_pwm[channel] = val;
 				data->smooth_state[channel] = -1;
 				data->smooth_prev_rpm[channel] = -1;
@@ -1194,6 +1203,8 @@ static int dell_smm_write(struct device *dev, enum hwmon_sensor_types type, u32 
 			}
 			if (auto_fan) {
 				err = i8k_enable_fan_auto_mode(data, enable);
+				if (!err)
+					data->manual = !enable;
 			} else {
 				/*
 				 * When putting the fan into manual control mode we have to ensure

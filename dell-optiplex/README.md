@@ -27,7 +27,11 @@ The patch is against Linux v7.0's `drivers/hwmon/dell-smm-hwmon.c`
    it reaches the target, so the speed doesn't overshoot.
    - 0 and 255 set the lowest and highest step directly.
    - Values in between aim for `smooth_min_rpm + (smooth_max_rpm - smooth_min_rpm) × pwm / 255`.
-3. **Safety.** When the driver is unloaded, it hands the fan back to the BIOS.
+3. **Takes over automatically.** Setting a speed through `pwm1` sends the
+   handover command first, so tools like CoolerControl that never write
+   `pwm1_enable` still get control. `pwm1_enable` reports the mode the driver
+   last set, because Dell has no command to read it.
+4. **Safety.** When the driver is unloaded, it hands the fan back to the BIOS.
    Writing `2` to `pwm1_enable` also returns the fan to the BIOS and stops
    smooth speed.
 
@@ -87,7 +91,6 @@ These module parameters can be changed live under `/sys/module/dell_smm_hwmon/pa
 
 ## Known limits
 
-- `pwm1_enable` is write-only, because Dell has no command to read the current
-  mode. CoolerControl logs a harmless "permission denied" about it at shutdown.
+- Dell has no command to read the current fan mode, so `pwm1_enable` reports the mode this driver last set.
 - Behaviour after suspend and resume hasn't been tested yet.
 - Only one model and BIOS version has been tested.
