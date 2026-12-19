@@ -1156,17 +1156,25 @@ static int dell_smm_write(struct device *dev, enum hwmon_sensor_types type, u32 
 				/* Setting a speed means taking the fan from the BIOS */
 				if (!i8k_enable_fan_auto_mode(data, false))
 					data->manual = true;
+				/*
+				 * Keep the running state when only the target moves, so a
+				 * tool re-sending its speed every second doesn't reset the
+				 * prediction.
+				 */
+				if (data->req_pwm[channel] <= 0 || data->req_pwm[channel] >= 255) {
+					data->smooth_state[channel] = -1;
+					data->smooth_prev_rpm[channel] = -1;
+				}
 				data->req_pwm[channel] = val;
-				data->smooth_state[channel] = -1;
-				data->smooth_prev_rpm[channel] = -1;
 				err = 0;
 				if (val == 0)
 					err = i8k_set_fan(data, channel, 0);
 				else if (val == 255)
 					err = i8k_set_fan(data, channel, data->i8k_fan_max);
 				mutex_unlock(&data->i8k_mutex);
+				/* Starts the loop if idle; leaves a running loop's timing alone */
 				if (val > 0 && val < 255)
-					mod_delayed_work(system_wq, &data->smooth_work, 0);
+					queue_delayed_work(system_wq, &data->smooth_work, 0);
 				return err < 0 ? err : 0;
 			}
 
